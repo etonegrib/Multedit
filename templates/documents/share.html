@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Доступ — {{ doc.title }}{% endblock %}
+{% block content %}
+    <h1>Доступ к «{{ doc.title }}»</h1>
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add">
+        <input name="username" placeholder="Имя пользователя" required>
+        <button type="submit">Добавить соавтора</button>
+    </form>
+    <h3>Соавторы</h3>
+    <ul>
+    {% for c in collaborators %}
+        <li>
+            {{ c.username }}
+            <form method="post" style="display:inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="remove">
+                <input type="hidden" name="username" value="{{ c.username }}">
+                <button type="submit" class="link-btn">убрать</button>
+            </form>
+        </li>
+    {% empty %}
+        <li>Пока никого.</li>
+    {% endfor %}
+    </ul>
+    <p><a href="{% url 'doc_view' doc.id %}">← К документу</a></p>
+{% endblock %}

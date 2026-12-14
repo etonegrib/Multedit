@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Новый документ — Multedit{% endblock %}
+{% block page_class %} narrow{% endblock %}
+{% block content %}
+<section class="panel">
+    <div class="panel-head"><h1>Новый документ</h1></div>
+    <form class="panel-body" method="post">
+        {% csrf_token %}
+        <div class="field">
+            <label for="title">Название</label>
+            <input type="text" id="title" name="title" maxlength="200" autofocus required>
+        </div>
+        <div class="actions">
+            <button type="submit" class="btn btn-primary">Создать</button>
+            <a class="btn" href="{% url 'index' %}">Отмена</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

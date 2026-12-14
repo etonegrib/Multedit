@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>{{ doc.title }} — Multedit</title>
+    <link href="https://cdn.quilljs.com/1.3.7/quill.snow.css" rel="stylesheet">
+    <style>
+        body { font-family: sans-serif; margin: 0; display: flex; height: 100vh; flex-direction: column; background: #f4f4f4; }
+        #main { flex: 1; display: flex; overflow: hidden; gap: 10px; padding: 10px; }
+        #left { flex: 1; display: flex; flex-direction: column; background: white; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); overflow: hidden; }
+
+        /* Общий контейнер для тулбара */
+        #toolbar-wrapper {
+            display: flex;
+            flex-wrap: wrap; /* Разрешаем перенос строк, если не влезает */
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #ccc;
+            background: #f8f9fa;
+            padding: 4px 8px;
+            gap: 10px;
+        }
+
+        /* Настройки самого Quill */
+        .ql-toolbar.ql-snow { border: none; padding: 0; flex: 1; min-width: 300px; }
+        .ql-formats { margin-right: 8px !important; }
+        .ql-container.ql-snow { border: none; }
+
+        #editor-container { flex: 1; font-size: 16px; overflow-y: auto; }
+
+        #right { width: 300px; display: flex; flex-direction: column; background: white; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); padding: 12px; box-sizing: border-box; }
+        #users { margin-bottom: 8px; font-size: 13px; color: #555; }
+        #chatLog { flex: 1; overflow-y: auto; border: 1px solid #eee; padding: 8px; font-size: 14px; margin-bottom: 8px; background: #fafafa; border-radius: 4px; }
+        .msg { margin: 2px 0; }
+        .msg b { color: #2a6; }
+        #cursors { font-size: 13px; color: #a44; min-height: 18px; margin-bottom: 8px; padding: 0 10px; }
+
+        /* --- СТИЛИ ДЛЯ КНОПОК --- */
+        #actions-panel {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto; /* Прижимаем вправо */
+        }
+        #actions-panel button {
+            background-color: transparent !important;
+            color: #333 !important;
+            border: 1px solid #ccc !important;
+            padding: 4px 10px !important;
+            border-radius: 4px !important;
+            cursor: pointer !important;
+            font-size: 12px !important;
+            font-family: sans-serif !important;
+            font-weight: normal !important;
+            white-space: nowrap; /* Запрещаем перенос текста внутри кнопки */
+            box-shadow: none !important;
+        }
+        #actions-panel button:hover {
+            background-color: #e0e0e0 !important;
+        }
+        #actions-panel button:before, #actions-panel button:after {
+            display: none !important;
+        }
+        #status { font-size: 11px; color: #28a745; font-weight: bold; }
+        #status.warn { color: #c60; }
+    </style>
+</head>
+<body>
+
+<div id="main">
+    <div id="left">
+        <div style="padding: 10px 10px 0 10px;">
+            <div style="font-size:12px;margin-bottom:4px"><a href="{% url 'index' %}">← Документы</a>{% if doc.owner_id == request.user.id %} · <a href="{% url 'share_doc' doc.id %}">Доступ</a>{% endif %}</div>
+            <h2 style="margin: 0 0 5px 0;">{{ doc.title }}</h2>
+            <div id="cursors"></div>
+        </div>
+
+        <!-- Обертка для панели, чтобы кнопки не ломались при сворачивании -->
+        <div id="toolbar-wrapper">
+            <!-- Сам тулбар Quill -->
+            <div id="toolbar-container">
+                <span class="ql-formats">
+                    <select class="ql-font"></select>
+                    <select class="ql-size"></select>
+                </span>
+                <span class="ql-formats">
+                    <button class="ql-bold"></button>
+                    <button class="ql-italic"></button>
+                    <button class="ql-underline"></button>
+                    <button class="ql-strike"></button>
+                </span>
+                <span class="ql-formats">
+                    <select class="ql-color"></select>
+                    <select class="ql-background"></select>
+                </span>
+                <span class="ql-formats">
+                    <button class="ql-list" value="ordered"></button>
+                    <button class="ql-list" value="bullet"></button>
+                    <button class="ql-indent" value="-1"></button>
+                    <button class="ql-indent" value="+1"></button>
+                </span>
+                <span class="ql-formats">
+                    <button class="ql-align" value=""></button>
+                    <button class="ql-align" value="center"></button>
+                    <button class="ql-align" value="right"></button>
+                    <button class="ql-align" value="justify"></button>
+                </span>
+                <span class="ql-formats">
+                    <button class="ql-link"></button>
+                    <button class="ql-image"></button>
+                </span>
+            </div>
+
+            <!-- Кнопки управления -->
+            <div id="actions-panel">
+                <button id="downloadBtn" type="button">Скачать</button>
+                <button id="saveBtn" type="button">Сохранить</button>
+                <span id="status" role="status"></span>
+            </div>
+        </div>
+
+        <!-- Сам редактор Quill -->
+        <div id="editor-container"></div>
+    </div>
+
+    <div id="right">
+        <div id="users">Участники: —</div>
+        <div id="chatLog"></div>
+        <input id="chatInput" placeholder="Сообщение + Enter" style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+    </div>
+</div>
+
+{{ doc_data|json_script:"doc-data" }}
+<script src="https://cdn.quilljs.com/1.3.7/quill.js"></script>
+<script>
+(function () {
+"use strict";
+
+const Delta = Quill.import('delta');
+const data = JSON.parse(document.getElementById('doc-data').textContent);
+const docId = data.id;
+const docTitle = data.title;
+const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+
+const quill = new Quill('#editor-container', {
+    modules: { toolbar: '#toolbar-container' },
+    theme: 'snow',
+    placeholder: 'Печатайте здесь...'
+});
+quill.disable();
+
+const cursorsEl = document.getElementById("cursors");
+const usersEl = document.getElementById("users");
+const chatLog = document.getElementById("chatLog");
+const chatInput = document.getElementById("chatInput");
+const statusEl = document.getElementById("status");
+
+function setStatus(text, warn) {
+    statusEl.textContent = text;
+    statusEl.classList.toggle("warn", !!warn);
+}
+
+// --- состояние синхронизации (клиентская часть OT) ---
+let ws = null;
+let rev = 0;            // последняя ревизия сервера, которую мы учли
+let awaiting = null;    // отправленная, но не подтверждённая правка
+let buffer = null;      // правки, сделанные пока ждали подтверждение
+let applyingRemote = false;
+let retries = 0;
+const otherCursors = {};   // cid -> {username, pos}
+
+function send(obj) {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+}
+
+function sendEdit(delta) {
+    send({type: "edit", rev: rev, delta: delta.ops});
+}
+
+function connect() {
+    const scheme = location.protocol === "https:" ? "wss" : "ws";
+    ws = new WebSocket(`${scheme}://${location.host}/ws/doc/${docId}/`);
+
+    ws.onopen = () => { retries = 0; };
+
+    ws.onclose = (e) => {
+        quill.disable();
+        if (e.code === 4401 || e.code === 4404) {
+            setStatus("нет доступа к документу", true);
+            return;
+        }
+        setStatus("нет соединения, переподключаюсь…", true);
+        const delay = Math.min(10000, 1000 * Math.pow(2, retries++));
+        setTimeout(connect, delay);
+    };
+
+    ws.onmessage = (e) => handleMessage(JSON.parse(e.data));
+}
+
+function handleMessage(m) {
+    switch (m.type) {
+    case "init":
+        applyingRemote = true;
+        quill.setContents(new Delta(m.ops), 'api');
+        applyingRemote = false;
+        rev = m.rev;
+        awaiting = null;
+        buffer = null;
+        for (const k of Object.keys(otherCursors)) delete otherCursors[k];
+        renderUsers(m.users);
+        renderCursors();
+        quill.enable();
+        setStatus("изменения сохраняются автоматически");
+        break;
+
+    case "edit": {
+        if (m.rev <= rev) return;            // дубликат
+        let d = new Delta(m.delta);
+        rev = m.rev;
+        if (awaiting) {
+            const d1 = awaiting.transform(d, false);
+            awaiting = d.transform(awaiting, true);
+            d = d1;
+        }
+        if (buffer) {
+            const d2 = buffer.transform(d, false);
+            buffer = d.transform(buffer, true);
+            d = d2;
+        }
+        applyRemote(d);
+        break;
+    }
+
+    case "ack":
+        if (!awaiting) return;
+        rev = m.rev;
+        awaiting = null;
+        if (buffer) {
+            awaiting = buffer;
+            buffer = null;
+            sendEdit(awaiting);
+        }
+        break;
+
+    case "users":
+        renderUsers(m.users);
+        for (const cid of Object.keys(otherCursors)) {
+            if (!m.users.some(u => u.cid === cid)) delete otherCursors[cid];
+        }
+        renderCursors();
+        break;
+
+    case "cursor":
+        otherCursors[m.cid] = {username: m.username, pos: m.pos};
+        renderCursors();
+        break;
+
+    case "chat": {
+        const div = document.createElement("div");
+        div.className = "msg";
+        const b = document.createElement("b");
+        b.textContent = m.username;
+        div.appendChild(b);
+        div.appendChild(document.createTextNode(": " + m.text));
+        chatLog.appendChild(div);
+        chatLog.scrollTop = chatLog.scrollHeight;
+        break;
+    }
+
+    case "saved":
+        setStatus("сохранено " + new Date(m.at).toLocaleTimeString());
+        break;
+    case "save_error":
+        setStatus("не удалось сохранить", true);
+        break;
+    }
+}
+
+function applyRemote(delta) {
+    const range = quill.getSelection();      // null, если редактор не в фокусе
+    applyingRemote = true;
+    quill.updateContents(delta, 'api');
+    applyingRemote = false;
+    if (range) {
+        const start = delta.transformPosition(range.index);
+        const end = delta.transformPosition(range.index + range.length);
+        quill.setSelection(start, end - start, 'silent');
+    }
+    for (const c of Object.values(otherCursors)) c.pos = delta.transformPosition(c.pos);
+    renderCursors();
+}
+
+quill.on('text-change', (delta, oldDelta, source) => {
+    if (source !== 'user' || applyingRemote) return;
+    for (const c of Object.values(otherCursors)) c.pos = delta.transformPosition(c.pos);
+    renderCursors();
+    if (!awaiting) {
+        awaiting = delta;
+        sendEdit(delta);
+    } else {
+        buffer = buffer ? buffer.compose(delta) : delta;
+    }
+});
+
+quill.on('selection-change', (range) => {
+    if (range) send({type: "cursor", pos: range.index});
+});
+
+// --- картинки ---
+async function uploadImage(file) {
+    const formData = new FormData();
+    formData.append("image", file);
+    try {
+        const response = await fetch(`/doc/${docId}/upload-image/`, {
+            method: 'POST',
+            body: formData,
+            headers: {'X-CSRFToken': csrfToken},
+            credentials: 'same-origin'
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.url) {
+            setStatus(result.error || "ошибка загрузки картинки", true);
+            return;
+        }
+        const range = quill.getSelection(true);
+        quill.insertEmbed(range.index, 'image', result.url, 'user');
+        quill.setSelection(range.index + 1, 0, 'silent');
+    } catch (err) {
+        setStatus("ошибка загрузки картинки", true);
+    }
+}
+
+quill.getModule('toolbar').addHandler('image', () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/png,image/jpeg,image/gif,image/webp';
+    input.onchange = () => { if (input.files[0]) uploadImage(input.files[0]); };
+    input.click();
+});
+
+// capture-фаза: перехватываем раньше Quill, чтобы он не вставил картинку как data: URI
+quill.root.addEventListener('paste', (e) => {
+    const files = Array.from((e.clipboardData && e.clipboardData.items) || [])
+        .filter(it => it.type.startsWith("image/")).map(it => it.getAsFile()).filter(Boolean);
+    if (!files.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    files.forEach(uploadImage);
+}, true);
+
+quill.root.addEventListener('drop', (e) => {
+    const files = Array.from((e.dataTransfer && e.dataTransfer.files) || [])
+        .filter(f => f.type.startsWith("image/"));
+    if (!files.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    files.forEach(uploadImage);
+}, true);
+
+// --- кнопки ---
+document.getElementById("saveBtn").onclick = () => send({type: "save"});
+
+function safeFileName(title) {
+    const name = title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 100);
+    return name || "document";
+}
+
+document.getElementById("downloadBtn").onclick = () => {
+    const clone = quill.root.cloneNode(true);
+    // относительные адреса картинок в скачанном файле не работают — делаем абсолютными
+    clone.querySelectorAll("img").forEach(img => {
+        img.setAttribute("src", new URL(img.getAttribute("src"), location.href).href);
+    });
+    const exportDoc = document.implementation.createHTMLDocument(docTitle);
+    const meta = exportDoc.createElement("meta");
+    meta.setAttribute("charset", "utf-8");
+    exportDoc.head.insertBefore(meta, exportDoc.head.firstChild);
+    exportDoc.body.appendChild(clone);
+    const html = "<!DOCTYPE html>\n" + exportDoc.documentElement.outerHTML;
+    const blob = new Blob([html], {type: "application/msword"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = safeFileName(docTitle) + ".doc";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+};
+
+chatInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && chatInput.value.trim()) {
+        send({type: "chat", text: chatInput.value.trim()});
+        chatInput.value = "";
+    }
+});
+
+function renderUsers(users) {
+    const names = Array.from(new Set(users.map(u => u.name)));
+    usersEl.textContent = "Участники: " + (names.join(", ") || "—");
+}
+
+function renderCursors() {
+    cursorsEl.textContent = Object.values(otherCursors)
+        .map(c => `${c.username} @ ${c.pos}`).join("  |  ");
+}
+
+connect();
+})();
+</script>
+</body>
+</html>

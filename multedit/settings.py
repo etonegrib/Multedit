@@ -1,19 +1,31 @@
 """
 Django settings for multedit project.
-"""
 
+Секреты и режимы берутся из переменных окружения:
+  DJANGO_SECRET_KEY     — обязателен при DJANGO_DEBUG=0
+  DJANGO_DEBUG          — "1" (по умолчанию) или "0"
+  DJANGO_ALLOWED_HOSTS  — список хостов через запятую
+  REDIS_HOST/REDIS_PORT — адрес Redis (по умолчанию 127.0.0.1:6379)
+  CHANNEL_LAYER=memory  — использовать InMemory-слой вместо Redis (разработка/тесты)
+"""
+import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'django-insecure-sf(ms0h+u2i_d%s7dbjx6%n+xl+8hg4noxndor@bos0&r#sq_j'
+DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 
-DEBUG = True
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = "django-insecure-dev-only-key-do-not-use-in-production"
+    else:
+        raise ImproperlyConfigured("Set DJANGO_SECRET_KEY when DJANGO_DEBUG=0")
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if h.strip()]
 
-
-# Application definition
 
 INSTALLED_APPS = [
     'daphne',                      # ВАЖНО: должен быть ПЕРЕД staticfiles
@@ -58,18 +70,12 @@ TEMPLATES = [
 WSGI_APPLICATION = 'multedit.wsgi.application'
 ASGI_APPLICATION = 'multedit.asgi.application'
 
-
-# Database
-
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
     }
 }
-
-
-# Password validation
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
@@ -78,36 +84,38 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
-
-# Internationalization
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'index'
+LOGOUT_REDIRECT_URL = 'login'
 
 LANGUAGE_CODE = 'ru-ru'
 TIME_ZONE = 'Europe/Minsk'
 USE_I18N = True
 USE_TZ = True
 
-
-# Static files
-
-# ... (начало файла без изменений)
-
-# Static files
 STATIC_URL = 'static/'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# --- Media (Загрузка картинок) ---
-import os
+# --- Media (загрузка картинок) ---
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
 # --- Channels / Redis ---
-CHANNEL_LAYERS = {
-    "default": {
-        "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {
-            "hosts": [("127.0.0.1", 6379)],
-            "capacity": 1500,
-            "expiry": 10,
+if os.environ.get("CHANNEL_LAYER") == "memory":
+    CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+else:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {
+                "hosts": [(os.environ.get("REDIS_HOST", "127.0.0.1"),
+                           int(os.environ.get("REDIS_PORT", "6379")))],
+                "capacity": 1500,
+                "expiry": 10,
+            },
         },
-    },
-}
+    }
+
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True

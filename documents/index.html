@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Документы — Multedit{% endblock %}
+{% block content %}
+<section class="panel">
+    <div class="panel-head">
+        <h1>Документы</h1>
+        <a class="btn btn-primary" href="{% url 'create_doc' %}">Новый документ</a>
+    </div>
+    {% if docs %}
+    <table>
+        <thead>
+            <tr>
+                <th>Название</th>
+                <th class="col-owner">Владелец</th>
+                <th class="num">Изменён</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for d in docs %}
+            <tr>
+                <td class="name"><a href="{% url 'doc_view' d.id %}">{{ d.title }}</a></td>
+                <td class="col-owner">{% if d.owner %}{{ d.owner.get_username }}{% else %}—{% endif %}</td>
+                <td class="num">{{ d.updated_at|date:"d.m.Y H:i" }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty">
+        <p>У вас пока нет документов.</p>
+        <a class="btn btn-primary" href="{% url 'create_doc' %}">Создать документ</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
