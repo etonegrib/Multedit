@@ -1,28 +1,96 @@
 {% extends "base.html" %}
 {% block title %}Доступ — {{ doc.title }}{% endblock %}
+{% block page_class %} medium{% endblock %}
 {% block content %}
-    <h1>Доступ к «{{ doc.title }}»</h1>
-    <form method="post">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="add">
-        <input name="username" placeholder="Имя пользователя" required>
-        <button type="submit">Добавить соавтора</button>
-    </form>
-    <h3>Соавторы</h3>
-    <ul>
-    {% for c in collaborators %}
-        <li>
-            {{ c.username }}
-            <form method="post" style="display:inline">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="remove">
-                <input type="hidden" name="username" value="{{ c.username }}">
-                <button type="submit" class="link-btn">убрать</button>
-            </form>
-        </li>
-    {% empty %}
-        <li>Пока никого.</li>
-    {% endfor %}
-    </ul>
-    <p><a href="{% url 'doc_view' doc.id %}">← К документу</a></p>
+<section class="panel">
+    <div class="panel-head">
+        <div>
+            <h1>Доступ к документу</h1>
+            <div class="sub">{{ doc.title }}</div>
+        </div>
+        <a class="btn" href="{% url 'doc_view' doc.id %}">К документу</a>
+    </div>
+
+    <div class="section">
+        <h2>Добавить по имени</h2>
+        <p class="hint">Пользователь должен быть уже зарегистрирован.</p>
+        <form class="inline-form" method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add">
+            <input type="text" name="username" placeholder="Имя пользователя" aria-label="Имя пользователя" required>
+            <button type="submit" class="btn btn-primary">Добавить</button>
+        </form>
+    </div>
+
+    <div class="section">
+        <h2>Пригласить по ссылке</h2>
+        <p class="hint">Ссылка одноразовая и действует {{ invite_days }} дн. Человек откроет её, при необходимости войдёт или зарегистрируется и сразу попадёт в документ.</p>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="invite">
+            <button type="submit" class="btn btn-primary">Создать ссылку</button>
+        </form>
+        {% for inv in invites %}
+        <div style="margin-top:14px">
+            <div class="link-row">
+                <input type="text" id="invite-{{ inv.id }}" value="{{ inv.url }}" readonly aria-label="Ссылка-приглашение">
+                <button type="button" class="btn" data-copy="invite-{{ inv.id }}">Копировать</button>
+                <form method="post" style="margin:0">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="revoke_invite">
+                    <input type="hidden" name="invite_id" value="{{ inv.id }}">
+                    <button type="submit" class="btn btn-danger">Отозвать</button>
+                </form>
+            </div>
+            <div class="link-meta">Действует до {{ inv.expires_at|date:"d.m.Y H:i" }}</div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="section" style="padding-left:0;padding-right:0;padding-bottom:0">
+        <h2 style="padding:0 18px">Соавторы</h2>
+        {% if collaborators %}
+        <table style="margin-top:8px">
+            <tbody>
+            {% for c in collaborators %}
+                <tr>
+                    <td>{{ c.username }}</td>
+                    <td class="act">
+                        <form method="post" style="margin:0">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="remove">
+                            <input type="hidden" name="username" value="{{ c.username }}">
+                            <button type="submit" class="btn btn-danger">Убрать</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="hint" style="padding:0 18px 18px">Пока никого. Документ видите только вы.</p>
+        {% endif %}
+    </div>
+</section>
+
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var input = document.getElementById(btn.dataset.copy);
+        input.select();
+        input.setSelectionRange(0, input.value.length);
+        var done = function () {
+            var old = btn.textContent;
+            btn.textContent = 'Скопировано';
+            setTimeout(function () { btn.textContent = old; }, 1500);
+        };
+        var fallback = function () { try { document.execCommand('copy'); } catch (e) {} done(); };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(input.value).then(done, fallback);
+        } else {
+            fallback();
+        }
+    });
+});
+</script>
 {% endblock %}

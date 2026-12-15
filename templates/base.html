@@ -31,6 +31,7 @@
 
         .page { max-width: 900px; margin: 0 auto; padding: 20px 16px 40px; }
         .page.narrow { max-width: 440px; }
+        .page.medium { max-width: 640px; }
 
         .panel { background: var(--surface); border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); overflow: hidden; }
         .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 18px; background: var(--toolbar); border-bottom: 1px solid var(--line); }
@@ -70,6 +71,14 @@
         .inline-form + .section-title { margin-top: 24px; }
         .section-title { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
 
+        .section { padding: 18px; border-top: 1px solid var(--line-soft); }
+        .panel-head + .section { border-top: none; }
+        .section h2 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+        .hint { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+        .link-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+        .link-row input { flex: 1; min-width: 0; background: var(--toolbar); font-size: 13px; }
+        .link-meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+        .invite-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
         .messages { list-style: none; margin: 0 0 16px; padding: 0; }
         .messages li { background: var(--surface); border: 1px solid var(--line-soft); border-left: 3px solid var(--link); border-radius: 4px; padding: 8px 12px; margin-bottom: 8px; font-size: 14px; }
         .messages li.success { border-left-color: var(--ok); }

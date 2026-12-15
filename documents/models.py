@@ -1,5 +1,19 @@
+import secrets
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
+
+INVITE_LIFETIME_DAYS = 7
+
+
+def generate_invite_token():
+    return secrets.token_urlsafe(32)
+
+
+def default_invite_expiry():
+    return timezone.now() + timedelta(days=INVITE_LIFETIME_DAYS)
 
 
 class Document(models.Model):
@@ -30,3 +44,21 @@ class DocumentImage(models.Model):
     document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name="images")
     image = models.ImageField(upload_to="doc_images/")
     uploaded_at = models.DateTimeField(auto_now_add=True)
+
+
+class DocumentInvite(models.Model):
+    """Одноразовая ссылка-приглашение: по ней человек становится соавтором документа."""
+    document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name="invites")
+    token = models.CharField(max_length=64, unique=True, default=generate_invite_token, editable=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(default=default_invite_expiry)
+    used_at = models.DateTimeField(null=True, blank=True)
+    used_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+
+    def is_valid(self):
+        return self.used_at is None and self.expires_at > timezone.now()

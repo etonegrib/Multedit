@@ -16,7 +16,7 @@
         {% endfor %}
         <input type="hidden" name="next" value="{{ next }}">
         <div class="actions"><button type="submit" class="btn btn-primary">Войти</button></div>
-        <p class="foot">Нет аккаунта? <a href="{% url 'signup' %}">Зарегистрироваться</a></p>
+        <p class="foot">Нет аккаунта? <a href="{% url 'signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Зарегистрироваться</a></p>
     </form>
 </section>
 {% endblock %}

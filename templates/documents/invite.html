@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Приглашение — {{ doc.title }}{% endblock %}
+{% block page_class %} narrow{% endblock %}
+{% block content %}
+<section class="panel">
+    <div class="panel-head"><h1>Приглашение в документ</h1></div>
+    <div class="panel-body">
+        <p style="margin-top:0">
+            {% if invite.created_by %}{{ invite.created_by.get_username }} приглашает вас к совместной работе над документом{% else %}Вас приглашают к совместной работе над документом{% endif %}
+            <strong>«{{ doc.title }}»</strong>.
+        </p>
+        {% if user.is_authenticated %}
+        <form method="post">
+            {% csrf_token %}
+            <p class="hint">Вы войдёте как {{ user.get_username }}.</p>
+            <div class="actions">
+                <button type="submit" class="btn btn-primary">Присоединиться</button>
+                <a class="btn" href="{% url 'index' %}">Отмена</a>
+            </div>
+        </form>
+        {% else %}
+        <p class="hint">Чтобы присоединиться, войдите или создайте аккаунт. После этого вы сразу попадёте в документ.</p>
+        <div class="invite-actions">
+            <a class="btn btn-primary" href="{% url 'login' %}?next={{ next|urlencode }}">Войти</a>
+            <a class="btn" href="{% url 'signup' %}?next={{ next|urlencode }}">Создать аккаунт</a>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Ссылка недействительна — Multedit{% endblock %}
+{% block page_class %} narrow{% endblock %}
+{% block content %}
+<section class="panel">
+    <div class="panel-head"><h1>Ссылка недействительна</h1></div>
+    <div class="panel-body">
+        <p style="margin-top:0">Ссылка уже использована, отозвана или у неё истёк срок действия. Попросите владельца документа создать новую.</p>
+        <a class="btn" href="{% url 'index' %}">К списку документов</a>
+    </div>
+</section>
+{% endblock %}
